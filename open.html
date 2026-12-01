@@ -1,0 +1,1303 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GILO WORLD V2</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  background: #8bc7e5;
+  font-family: Arial, sans-serif;
+}
+
+canvas {
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  color: white;
+  pointer-events: none;
+}
+
+.logo {
+  position: absolute;
+  top: 25px;
+  left: 28px;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 5px;
+  text-shadow: 0 3px 10px #0008;
+}
+
+.logo small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 4px;
+  margin-top: 6px;
+  opacity: .8;
+}
+
+.location {
+  position: absolute;
+  top: 25px;
+  right: 25px;
+  background: #071b2c99;
+  padding: 13px 22px;
+  border-radius: 30px;
+  backdrop-filter: blur(15px);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.controls {
+  position: absolute;
+  bottom: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 13px 22px;
+  border-radius: 12px;
+  background: #071b2c99;
+  backdrop-filter: blur(15px);
+  font-size: 11px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#071c2b99,#071c2bdd);
+  color: white;
+  text-align: center;
+}
+
+.panel {
+  width: min(430px,90%);
+  padding: 40px 30px;
+  background: #172c3ddd;
+  border: 1px solid #ffffff35;
+  border-radius: 22px;
+  backdrop-filter: blur(20px);
+}
+
+.panel h1 {
+  font-size: 36px;
+  letter-spacing: 7px;
+}
+
+.panel .tag {
+  color: #8ee9e3;
+  font-size: 10px;
+  letter-spacing: 4px;
+  margin-top: 10px;
+}
+
+.panel p {
+  color: #c8d7e3;
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 25px 0;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 30px;
+  padding: 15px 32px;
+  font-weight: bold;
+  background: #8ee9e3;
+  color: #102b38;
+}
+
+button:hover {
+  background: white;
+}
+
+#loading {
+  font-size: 11px;
+  color: #8ee9e3;
+  margin-top: 15px;
+}
+
+#mobile {
+  display: none;
+  position: fixed;
+  z-index: 5;
+  bottom: 25px;
+  left: 20px;
+  touch-action: none;
+}
+
+#mobile button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 12px;
+  background: #102b38dd;
+  color: white;
+  border: 1px solid #ffffff55;
+  font-size: 17px;
+  touch-action: none;
+}
+
+#mobile div {
+  display: grid;
+  grid-template-columns: repeat(3,48px);
+  gap: 5px;
+}
+
+@media (pointer:coarse) {
+  #mobile { display: block; }
+  .controls { bottom: 20px; left: 58%; font-size: 9px; }
+}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+
+<body>
+
+<div id="hud">
+  <div class="logo">
+    GILO WORLD
+    <small>YOUR VIRTUAL ESCAPE</small>
+  </div>
+
+  <div class="location" id="location">
+    GARDEN
+  </div>
+
+  <div class="controls">
+    WASD / ARROWS: MOVE &nbsp; | &nbsp; DRAG MOUSE: CAMERA
+  </div>
+</div>
+
+<div id="mobile">
+  <div>
+    <span></span>
+    <button data-key="w">▲</button>
+    <span></span>
+
+    <button data-key="a">◀</button>
+    <button data-key="s">▼</button>
+    <button data-key="d">▶</button>
+  </div>
+</div>
+
+<div id="start">
+  <div class="panel">
+    <h1>GILO WORLD</h1>
+
+    <div class="tag">ENTER YOUR WORLD</div>
+
+    <p>
+      Welcome to your personal virtual mansion.
+      Explore the house, walk through the garden,
+      discover the swimming pool and enjoy your escape.
+    </p>
+
+    <button id="play">ENTER WORLD</button>
+
+    <div id="loading">LOADING YOUR WORLD...</div>
+  </div>
+</div>
+
+<script type="module">
+
+import * as THREE from 'three';
+
+import { GLTFLoader } from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+
+
+// ====================================
+// SCENE
+// ====================================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x9bcde8);
+
+scene.fog = new THREE.Fog(
+  0x9bcde8,
+  45,
+  120
+);
+
+const camera = new THREE.PerspectiveCamera(
+  65,
+  innerWidth / innerHeight,
+  0.1,
+  200
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: "high-performance"
+});
+
+renderer.setSize(innerWidth, innerHeight);
+
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio, 1.25)
+);
+
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+document.body.appendChild(renderer.domElement);
+
+
+// ====================================
+// LIGHTING
+// ====================================
+
+scene.add(
+  new THREE.HemisphereLight(
+    0xdaf0ff,
+    0x58664a,
+    2
+  )
+);
+
+const sun = new THREE.DirectionalLight(
+  0xffe4bd,
+  3
+);
+
+sun.position.set(-25,40,20);
+
+sun.castShadow = true;
+
+sun.shadow.mapSize.set(1024,1024);
+
+sun.shadow.camera.left = -55;
+sun.shadow.camera.right = 55;
+sun.shadow.camera.top = 55;
+sun.shadow.camera.bottom = -55;
+
+scene.add(sun);
+
+
+// ====================================
+// MATERIALS
+// ====================================
+
+function mat(color,roughness=0.8) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness
+  });
+}
+
+const grass = mat(0x609a55);
+const wall = mat(0xf0e9df);
+const wood = mat(0x956441);
+const dark = mat(0x28343d);
+const white = mat(0xffffff);
+const marble = mat(0xd5d1c9);
+const metal = mat(0x343b40);
+const green = mat(0x356c3e);
+
+const glass = new THREE.MeshPhysicalMaterial({
+  color: 0x9cdbed,
+  transparent: true,
+  opacity: 0.38,
+  roughness: 0.08,
+  metalness: 0.1
+});
+
+
+// ====================================
+// OBJECT CREATOR
+// ====================================
+
+function box(
+  w,h,d,
+  material,
+  x,y,z,
+  shadows=true
+) {
+
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    material
+  );
+
+  mesh.position.set(x,y,z);
+
+  mesh.castShadow = shadows;
+  mesh.receiveShadow = true;
+
+  scene.add(mesh);
+
+  return mesh;
+}
+
+
+// ====================================
+// TERRAIN
+// ====================================
+
+box(
+  200,0.5,200,
+  grass,
+  0,-0.3,0
+);
+
+
+// Stone pathway
+box(
+  4,0.12,30,
+  marble,
+  0,0,-17
+);
+
+
+// ====================================
+// LUXURY MANSION
+// ====================================
+
+// Floor
+box(
+  18,0.5,15,
+  marble,
+  0,0.2,0
+);
+
+// Back wall
+box(
+  18,5,0.4,
+  wall,
+  0,2.7,-7.3
+);
+
+// Side walls
+box(
+  0.4,5,15,
+  wall,
+  -8.8,2.7,0
+);
+
+box(
+  0.4,5,15,
+  wall,
+  8.8,2.7,0
+);
+
+// Front wall sections
+box(
+  5,5,0.4,
+  wall,
+  -6.3,2.7,7.3
+);
+
+box(
+  5,5,0.4,
+  wall,
+  6.3,2.7,7.3
+);
+
+// Modern flat roof
+box(
+  19,0.5,16,
+  dark,
+  0,5.3,0
+);
+
+
+// Front glass panels
+box(
+  0.12,2.8,4.7,
+  glass,
+  -3.65,2.3,7.05,
+  false
+);
+
+box(
+  0.12,2.8,4.7,
+  glass,
+  3.65,2.3,7.05,
+  false
+);
+
+
+// Interior partition
+box(
+  0.2,3,5,
+  wall,
+  0,1.7,-3.5
+);
+
+
+// ====================================
+// LIVING ROOM
+// ====================================
+
+// Sofa
+box(
+  4,0.8,1.4,
+  mat(0x536276),
+  -4,0.8,-3
+);
+
+// Sofa back
+box(
+  4,0.9,0.3,
+  mat(0x3c4b60),
+  -4,1.3,-3.7
+);
+
+// Coffee table
+box(
+  2,0.15,1.2,
+  wood,
+  -4,0.65,-0.8
+);
+
+// Rug
+box(
+  5,0.08,3,
+  mat(0xa8a09a),
+  -4,0.49,-0.8
+);
+
+// Television
+box(
+  3.5,2,0.15,
+  dark,
+  -4,2,-6.9
+);
+
+box(
+  3.2,1.7,0.04,
+  mat(0x142b40),
+  -4,2,-6.8
+);
+
+
+// ====================================
+// BEDROOM
+// ====================================
+
+// Bed frame
+box(
+  4,0.65,3,
+  wood,
+  4,0.7,-2
+);
+
+// Mattress
+box(
+  3.8,0.3,2.8,
+  white,
+  4,1.15,-2
+);
+
+// Pillow
+box(
+  1.4,0.2,0.8,
+  mat(0xc9bfd6),
+  4,1.4,-2.8
+);
+
+// Bedside tables
+box(
+  0.9,0.8,0.8,
+  wood,
+  1.6,0.5,-4.3
+);
+
+box(
+  0.9,0.8,0.8,
+  wood,
+  6.4,0.5,-4.3
+);
+
+// Wardrobe
+box(
+  2.2,2.8,0.8,
+  wood,
+  7,1.5,-5.7
+);
+
+
+// ====================================
+// KITCHEN
+// ====================================
+
+// Cabinets
+box(
+  3.5,0.8,0.7,
+  wood,
+  4,1.5,5
+);
+
+// Counter
+box(
+  3.7,0.13,0.9,
+  marble,
+  4,1.98,5
+);
+
+// Refrigerator
+box(
+  0.9,2,0.9,
+  white,
+  7,1.2,5.8
+);
+
+// Kitchen island
+box(
+  2.5,1,1.2,
+  white,
+  2,0.7,2.8
+);
+
+box(
+  2.7,0.12,1.4,
+  marble,
+  2,1.25,2.8
+);
+
+
+// Dining table
+box(
+  3,0.2,1.6,
+  wood,
+  -4,1.3,3
+);
+
+for(let x of [-5,-3]) {
+  for(let z of [2.4,3.6]) {
+
+    box(
+      0.15,1.2,0.15,
+      metal,
+      x,0.7,z
+    );
+
+  }
+}
+
+
+// ====================================
+// INTERIOR LIGHTING
+// ====================================
+
+const interiorLight = new THREE.PointLight(
+  0xffd7a1,
+  35,
+  18
+);
+
+interiorLight.position.set(0,4.4,0);
+scene.add(interiorLight);
+
+
+for(const x of [-5,0,5]) {
+
+  const light = new THREE.PointLight(
+    0xffe1b5,
+    12,
+    9
+  );
+
+  light.position.set(x,4.5,1);
+
+  scene.add(light);
+
+}
+
+
+// ====================================
+// SWIMMING POOL
+// ====================================
+
+box(
+  12,0.3,9,
+  marble,
+  19,-0.05,-2
+);
+
+const water = new THREE.Mesh(
+  new THREE.BoxGeometry(10,0.15,7),
+
+  new THREE.MeshPhysicalMaterial({
+    color: 0x20bde4,
+    metalness: 0.1,
+    roughness: 0.1,
+    transparent: true,
+    opacity: 0.85
+  })
+);
+
+water.position.set(19,0.15,-2);
+
+scene.add(water);
+
+
+// Pool borders
+box(12,0.3,0.5,white,19,0.12,-6.5);
+box(12,0.3,0.5,white,19,0.12,2.5);
+box(0.5,0.3,9,white,13.25,0.12,-2);
+box(0.5,0.3,9,white,24.75,0.12,-2);
+
+
+// ====================================
+// REALISTIC GARDEN TREES
+// ====================================
+
+function tree(x,z,size=1) {
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+      0.2*size,
+      0.3*size,
+      2.5*size,
+      8
+    ),
+    mat(0x68472d)
+  );
+
+  trunk.position.set(
+    x,
+    1.25*size,
+    z
+  );
+
+  trunk.castShadow = true;
+
+  scene.add(trunk);
+
+
+  const leaves = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      1.4*size,
+      14,
+      12
+    ),
+    mat(0x337c45)
+  );
+
+  leaves.position.set(
+    x,
+    2.8*size,
+    z
+  );
+
+  leaves.castShadow = true;
+
+  scene.add(leaves);
+
+
+  const upperLeaves = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      1*size,
+      12,
+      10
+    ),
+    mat(0x478e4d)
+  );
+
+  upperLeaves.position.set(
+    x,
+    3.6*size,
+    z
+  );
+
+  scene.add(upperLeaves);
+
+}
+
+
+// Trees around property
+const treePositions = [
+  [-15,-12],[-20,0],[-18,15],
+  [28,10],[30,-12],[15,22],
+  [-28,20],[25,25],[-30,-25],
+  [35,0],[-22,-35],[18,-30]
+];
+
+treePositions.forEach(p=>{
+  tree(
+    p[0],
+    p[1],
+    0.8+Math.random()*0.5
+  );
+});
+
+
+// ====================================
+// HEDGES AND FLOWERS
+// ====================================
+
+function bush(x,z,size=1) {
+
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(size,12,10),
+    green
+  );
+
+  b.position.set(x,size*0.7,z);
+  b.castShadow=true;
+
+  scene.add(b);
+
+}
+
+for(let i=0;i<12;i++) {
+
+  bush(-11+i*2,12,0.65);
+  bush(-11+i*2,-24,0.65);
+
+}
+
+
+// Flower garden
+const flowerColors = [
+  0xff9fbe,
+  0xffe5a0,
+  0xc5a3ff,
+  0xffffff
+];
+
+function flower(x,z,color) {
+
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(
+      0.025,0.035,0.5,6
+    ),
+    green
+  );
+
+  stem.position.set(x,0.25,z);
+  scene.add(stem);
+
+
+  const bloom = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      0.16,10,8
+    ),
+    mat(color)
+  );
+
+  bloom.position.set(x,0.55,z);
+
+  scene.add(bloom);
+
+}
+
+for(let i=0;i<40;i++) {
+
+  const x=-12+Math.random()*25;
+  const z=10+Math.random()*12;
+
+  flower(
+    x,z,
+    flowerColors[i%flowerColors.length]
+  );
+
+}
+
+
+// ====================================
+// GARDEN BENCH
+// ====================================
+
+box(3,0.2,0.8,wood,12,0.8,10);
+box(3,1.1,0.15,wood,12,1.4,10.3);
+
+box(0.15,0.8,0.15,metal,10.8,0.4,10);
+box(0.15,0.8,0.15,metal,13.2,0.4,10);
+
+
+// ====================================
+// OUTDOOR LIGHTING
+// ====================================
+
+function gardenLight(x,z) {
+
+  box(
+    0.12,2,0.12,
+    metal,
+    x,1,z
+  );
+
+  const bulb = new THREE.PointLight(
+    0xffdca5,
+    5,
+    8
+  );
+
+  bulb.position.set(x,2,z);
+
+  scene.add(bulb);
+
+
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13,12,10),
+    mat(0xffe4ae)
+  );
+
+  sphere.position.set(x,2,z);
+
+  scene.add(sphere);
+
+}
+
+gardenLight(-12,8);
+gardenLight(12,8);
+gardenLight(-12,-12);
+gardenLight(12,-12);
+
+
+// ====================================
+// DRIVEWAY
+// ====================================
+
+box(
+  5,0.12,22,
+  mat(0x777b7d),
+  -13,0,-10
+);
+
+for(let i=0;i<12;i++) {
+
+  box(
+    2.2,0.08,1.2,
+    marble,
+    -13,0.08,-20+i*2
+  );
+
+}
+
+
+// ====================================
+// 3D HUMAN CHARACTER
+// ====================================
+
+const player = new THREE.Group();
+
+scene.add(player);
+
+player.position.set(0,0,12);
+
+const loader = new GLTFLoader();
+
+let characterMixer = null;
+
+let idleAction = null;
+let walkAction = null;
+let runAction = null;
+
+let currentAction = null;
+
+let characterLoaded = false;
+
+
+function switchAnimation(action) {
+
+  if(!action || action===currentAction) return;
+
+  if(currentAction) {
+    currentAction.fadeOut(0.2);
+  }
+
+  action.reset();
+  action.fadeIn(0.2);
+  action.play();
+
+  currentAction=action;
+
+}
+
+
+loader.load(
+
+  'https://threejs.org/examples/models/gltf/Soldier.glb',
+
+  function(gltf) {
+
+    const character=gltf.scene;
+
+    character.scale.setScalar(1);
+
+    character.traverse(obj=>{
+
+      if(obj.isMesh) {
+        obj.castShadow=true;
+        obj.receiveShadow=true;
+      }
+
+    });
+
+    player.add(character);
+
+    characterMixer = new THREE.AnimationMixer(
+      character
+    );
+
+    gltf.animations.forEach(clip=>{
+
+      const action=characterMixer.clipAction(clip);
+
+      if(clip.name==='Idle') idleAction=action;
+      if(clip.name==='Walk') walkAction=action;
+      if(clip.name==='Run') runAction=action;
+
+    });
+
+    characterLoaded=true;
+
+    if(idleAction) {
+      idleAction.play();
+      currentAction=idleAction;
+    }
+
+    document.getElementById('loading').textContent =
+      'CHARACTER READY';
+
+    console.log('Human character loaded');
+
+  },
+
+  undefined,
+
+  function(error) {
+
+    document.getElementById('loading').textContent =
+      'CHARACTER FAILED TO LOAD - CHECK INTERNET';
+
+    console.error(error);
+
+  }
+
+);
+
+
+// ====================================
+// CONTROLS
+// ====================================
+
+const keys={};
+
+let started=false;
+
+let cameraAngle=0;
+let cameraDistance=7;
+
+window.addEventListener('keydown',e=>{
+
+  keys[e.key.toLowerCase()]=true;
+
+  if([
+    'arrowup',
+    'arrowdown',
+    'arrowleft',
+    'arrowright',
+    ' '
+  ].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+  }
+
+});
+
+window.addEventListener('keyup',e=>{
+
+  keys[e.key.toLowerCase()]=false;
+
+});
+
+window.addEventListener('blur',()=>{
+  Object.keys(keys).forEach(k=>keys[k]=false);
+});
+
+
+// Mouse camera
+let dragging=false;
+let lastX=0;
+
+renderer.domElement.addEventListener(
+  'pointerdown',
+  e=>{
+    if(!started) return;
+
+    dragging=true;
+    lastX=e.clientX;
+  }
+);
+
+window.addEventListener('pointerup',()=>{
+  dragging=false;
+});
+
+window.addEventListener('pointermove',e=>{
+
+  if(dragging && started) {
+
+    cameraAngle-=(e.clientX-lastX)*0.005;
+
+    lastX=e.clientX;
+
+  }
+
+});
+
+
+// Mobile buttons
+document.querySelectorAll('[data-key]').forEach(btn=>{
+
+  const key=btn.dataset.key;
+
+  btn.addEventListener('pointerdown',e=>{
+
+    e.preventDefault();
+    keys[key]=true;
+
+  });
+
+  ['pointerup','pointerleave','pointercancel'].forEach(event=>{
+
+    btn.addEventListener(event,()=>{
+      keys[key]=false;
+    });
+
+  });
+
+});
+
+
+// ====================================
+// START
+// ====================================
+
+document.getElementById('play').onclick=()=>{
+
+  started=true;
+
+  document.getElementById('start').style.display='none';
+
+};
+
+
+// ====================================
+// PLAYER MOVEMENT
+// ====================================
+
+let walkTime=0;
+
+function updatePlayer(dt) {
+
+  if(!started) return;
+
+  let forward=0;
+  let side=0;
+
+  if(keys.w || keys.arrowup) forward=1;
+  if(keys.s || keys.arrowdown) forward=-1;
+  if(keys.a || keys.arrowleft) side=-1;
+  if(keys.d || keys.arrowright) side=1;
+
+  const moving=forward!==0 || side!==0;
+
+  if(moving) {
+
+    const direction=new THREE.Vector3(
+      side,
+      0,
+      -forward
+    ).normalize();
+
+    direction.applyAxisAngle(
+      new THREE.Vector3(0,1,0),
+      cameraAngle
+    );
+
+    const speed=5*dt;
+
+    player.position.x+=direction.x*speed;
+    player.position.z+=direction.z*speed;
+
+    player.rotation.y=Math.atan2(
+      direction.x,
+      direction.z
+    ) + Math.PI;
+
+    switchAnimation(walkAction);
+
+    walkTime+=dt*10;
+
+  } else {
+
+    switchAnimation(idleAction);
+
+  }
+
+
+  // World boundaries
+  player.position.x=THREE.MathUtils.clamp(
+    player.position.x,
+    -38,
+    38
+  );
+
+  player.position.z=THREE.MathUtils.clamp(
+    player.position.z,
+    -38,
+    38
+  );
+
+
+  // Location indicator
+  const p=player.position;
+
+  let place='GARDEN';
+
+  if(
+    Math.abs(p.x)<9 &&
+    p.z<7 &&
+    p.z>-8
+  ) {
+    place='YOUR MANSION';
+  }
+
+  if(
+    p.x>12 &&
+    p.x<26 &&
+    p.z>-8 &&
+    p.z<4
+  ) {
+    place='SWIMMING POOL';
+  }
+
+  if(p.x<-10 && p.z<-2) {
+    place='DRIVEWAY';
+  }
+
+  document.getElementById('location').textContent=place;
+
+}
+
+
+// ====================================
+// CAMERA
+// ====================================
+
+function updateCamera(dt) {
+
+  const target=new THREE.Vector3(
+    player.position.x,
+    player.position.y+1.5,
+    player.position.z
+  );
+
+  const offset=new THREE.Vector3(
+    Math.sin(cameraAngle)*cameraDistance,
+    3.3,
+    Math.cos(cameraAngle)*cameraDistance
+  );
+
+  const desired=target.clone().add(offset);
+
+  camera.position.lerp(
+    desired,
+    1-Math.pow(0.001,dt)
+  );
+
+  camera.lookAt(target);
+
+}
+
+
+// ====================================
+// GAME ANIMATION
+// ====================================
+
+const clock=new THREE.Clock();
+
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  const dt=Math.min(
+    clock.getDelta(),
+    0.05
+  );
+
+  updatePlayer(dt);
+
+  updateCamera(dt);
+
+
+  if(characterMixer) {
+    characterMixer.update(dt);
+  }
+
+
+  // Pool animation
+  water.position.y=
+    0.15+Math.sin(performance.now()*0.001)*0.025;
+
+
+  renderer.render(scene,camera);
+
+}
+
+
+// Initial camera
+camera.position.set(0,4,20);
+camera.lookAt(0,1,12);
+
+animate();
+
+
+// ====================================
+// WINDOW RESIZE
+// ====================================
+
+window.addEventListener('resize',()=>{
+
+  camera.aspect=innerWidth/innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth,innerHeight);
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio,1.25)
+  );
+
+});
+
+</script>
+
+</body>
+</html>
